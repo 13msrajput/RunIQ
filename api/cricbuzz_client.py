@@ -9,6 +9,7 @@ Responsibilities
 
 from __future__ import annotations
 
+import string  # find placeholder names inside templates
 import threading  # protects the route memory
 from typing import Any  # type hints
 
@@ -127,6 +128,21 @@ class CricbuzzClient:
                 details=response.text[:300],
             ) from exc
 
+    @staticmethod
+    def _build_params(extra: dict[str, str], values: dict[str, Any]) -> dict[str, str]:
+        """Fill the query-parameter templates; ``?``-prefixed (optional) ones are skipped when their value is None / missing."""
+        params: dict[str, str] = {}
+        for key, template in extra.items():
+            optional = template.startswith("?")
+            template = template.lstrip("?")
+            names = [
+                field for _, field, _, _ in string.Formatter().parse(template) if field
+            ]
+            if optional and any(values.get(name) is None for name in names):
+                continue  # not requested
+            params[key] = template.format(**values)
+        return params
+
     def call(self, endpoint: str, /, **values: Any) -> Any:
         """Call the logical endpoint ``endpoint`` with placeholder ``values`` (tries candidates in order).
 
@@ -145,10 +161,10 @@ class CricbuzzClient:
             template, extra = candidates[index]
             try:
                 path = template.format(**values)
-                params = {
-                    key: str(value).format(**values) for key, value in extra.items()
-                }
-            except KeyError as exc:  # a placeholder is missing for this candidate
+                params = self._build_params(extra, values)
+            except (
+                KeyError
+            ) as exc:  # a required placeholder is missing for this candidate
                 raise APIError(
                     f"Missing value {exc} for endpoint '{endpoint}'."
                 ) from exc
@@ -180,7 +196,21 @@ class CricbuzzClient:
         return self.call("match_info", match_id=int(match_id))
 
     def get_scorecard(self, match_id: int) -> Any:
-        return self.call("scorecard", match_id=int(match_id))
+        """Scorecard of a match. Live / recent matches use the live route, older ones the historical route;
+        the first answer that actually contains innings wins (a 200 response with an empty list is NOT accepted).
+        """
+        last: Any = {}
+        for endpoint in ("scorecard_live", "scorecard_hist"):
+            try:
+                data = self.call(endpoint, match_id=int(match_id))
+            except APIError as exc:
+                if exc.status_code == 404:
+                    continue  # this kind of scorecard does not exist for the match - try the other one
+                raise
+            last = data
+            if isinstance(data, dict) and data.get("scoreCard"):
+                return data
+        return last
 
     def get_commentary(self, match_id: int) -> Any:
         return self.call("commentary", match_id=int(match_id))
@@ -222,8 +252,21 @@ class CricbuzzClient:
             is_women=1 if is_women else 0,
         )
 
-    def get_top_stats(self, stats_type: str = "mostRuns", stats_id: int = 0) -> Any:
-        return self.call("top_stats", stats_id=stats_id, stats_type=stats_type)
+    def get_top_stats(
+        self,
+        stats_type: str = "mostRuns",
+        stats_id: int = 0,
+        match_type: int | None = None,
+        year: int | None = None,
+    ) -> Any:
+        """Career leaderboards (``statsType`` such as mostRuns). ``match_type`` / ``year`` are optional filters."""
+        return self.call(
+            "top_stats",
+            stats_id=stats_id,
+            stats_type=stats_type,
+            match_type=match_type,
+            year=year,
+        )
 
     def search_player(self, name: str) -> Any:
         return self.call("player_search", name=name)

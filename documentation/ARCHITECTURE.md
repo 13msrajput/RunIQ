@@ -36,7 +36,7 @@ CONFIG: config.py + .env      UTILITY: logger, exceptions, validators, sql_guard
 ## Data flows
 1. **Import:** Cricsheet zip -> `parse_match` (pure) -> `_Writer` (teams, venues, players, series, matches, innings, performances) in batches of 200 matches -> `finalize_import` (main team, roles, venue country / capacity, series dates, career stats).
 2. **Live pages:** page -> `api_cache` (cached) -> `CricbuzzClient.call` (route fallback, retries, error mapping) -> `api_parsers` -> cards / tables.
-3. **Archive pages:** page -> `catalog_service` (parameterised SQL) -> DataFrame -> `theme.render_table` / charts.
+3. **Archive pages:** page -> `catalog_service` (parameterized SQL) -> DataFrame -> `theme.render_table` / charts.
 4. **Sync:** *Save to database* -> `MatchSyncService` -> upsert teams, venues, series, matches (an API match that Cricsheet already has is *linked*, not duplicated) -> `api_sync_log`.
 5. **CRUD:** form -> column validators -> cross-field rules -> INSERT / UPDATE / DELETE in a transaction -> friendly message.
 
@@ -49,7 +49,7 @@ CONFIG: config.py + .env      UTILITY: logger, exceptions, validators, sql_guard
 | `services/cricsheet_importer.py` | turns real ball-by-ball files into relational data |
 | `services/api_parsers.py` | all API JSON knowledge in one pure, unit-tested place |
 | `api/endpoints.py` | all routes in one file with fallbacks |
-| `services/catalog_service.py` | every read query for the pages (parameterised) |
+| `services/catalog_service.py` | every read query for the pages (parameterized) |
 | `sql/queries.py` | the 25 questions as data (title, concepts, SQL, parameters) |
 | `utils/sql_guard.py` | defence in depth for the custom-SQL box |
 | `utils/theme.py` | Cricbuzz-inspired dark / light look and reusable HTML components |

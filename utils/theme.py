@@ -105,9 +105,10 @@ header,header[data-testid="stHeader"],.stAppHeader,[data-testid="stToolbar"],#Ma
 .stApp hr{border-color:var(--border);}
 
 /* ---- top bar ---- */
-.st-key-topbar{background:var(--green);margin:0 -1rem 14px -1rem;padding:8px 18px;border-radius:0 0 8px 8px;box-shadow:var(--shadow);}
-.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:center;gap:.15rem;flex-wrap:nowrap!important;overflow-x:auto;}
-.st-key-topbar [data-testid="stColumn"]{min-width:0!important;flex:1 1 auto!important;width:auto!important;}
+.st-key-topbar{background:var(--green);margin:0 -1rem 14px -1rem;padding:12px 18px;border-radius:0 0 8px 8px;box-shadow:var(--shadow);overflow:visible;}
+.st-key-topbar [data-testid="stHorizontalBlock"]{align-items:center;gap:.15rem;flex-wrap:nowrap!important;overflow:visible!important;min-height:56px;}
+.st-key-topbar [data-testid="stColumn"]{min-width:0!important;flex:1 1 auto!important;width:auto!important;overflow:visible!important;}
+.st-key-topbar [data-testid="stMarkdownContainer"],.st-key-topbar [data-testid="stElementContainer"],.st-key-topbar [data-testid="stMarkdown"]{overflow:visible!important;}
 .st-key-topbar *{color:#fff!important;}
 .st-key-topbar [data-testid="stPageLink-NavLink"]{padding:8px 9px;border-radius:6px;justify-content:center;white-space:nowrap;}
 .st-key-topbar [data-testid="stPageLink-NavLink"]:hover{background:rgba(255,255,255,.18);}
@@ -115,8 +116,8 @@ header,header[data-testid="stHeader"],.stAppHeader,[data-testid="stToolbar"],#Ma
 .st-key-topbar [data-testid="stPageLink-NavLink"] p{font-size:.92rem;}
 .st-key-topbar button{background:rgba(255,255,255,.14)!important;border:0!important;border-radius:6px!important;}
 .st-key-topbar button:hover{background:rgba(255,255,255,.26)!important;}
-.rq-brand{display:flex;align-items:center;gap:10px;white-space:nowrap;}
-.rq-brand img{height:44px;width:44px;border-radius:11px;box-shadow:0 1px 4px rgba(0,0,0,.35);}
+.rq-brand{display:flex;align-items:center;gap:10px;white-space:nowrap;height:48px;line-height:1;}
+.rq-brand img{height:42px;width:42px;min-width:42px;display:block;margin:0;border-radius:10px;box-shadow:0 1px 4px rgba(0,0,0,.35);}
 .rq-brand span{font-weight:800;font-size:1.25rem;letter-spacing:.3px;color:#fff;}
 div[data-testid="stPopoverBody"],div[data-testid="stPopoverBody"] *{color:var(--text)!important;}
 div[data-testid="stPopoverBody"]{background:var(--card)!important;border:1px solid var(--border);}

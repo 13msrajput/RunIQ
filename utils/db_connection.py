@@ -222,7 +222,7 @@ def run_scalar(sql: str, params: dict[str, Any] | None = None) -> Any:
 
 
 def execute_many(sql: str, rows: list[dict[str, Any]]) -> None:
-    """Run one parameterised statement for many rows inside ONE transaction."""
+    """Run one parameterized statement for many rows inside ONE transaction."""
     if not rows:
         return
     with get_connection("bulk update") as conn:

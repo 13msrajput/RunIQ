@@ -16,7 +16,7 @@ erDiagram
   PLAYERS ||--o{ BATTING_PERFORMANCES : bats
   PLAYERS ||--o{ BOWLING_PERFORMANCES : bowls
   PLAYERS ||--o{ FIELDING_PERFORMANCES : fields
-  PLAYERS ||--o{ PLAYER_CAREER_STATS : "summarised by"
+  PLAYERS ||--o{ PLAYER_CAREER_STATS : "summarized by"
 ```
 Standalone tables: `ranking_snapshots` (latest ICC rankings fetched from the API), `api_sync_log` (audit of API -> SQL syncs).
 

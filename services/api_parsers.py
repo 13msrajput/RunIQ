@@ -15,7 +15,7 @@ from typing import Any  # type hints
 import pandas as pd  # tables for the UI
 
 
-# ============================== generic helpers =================================
+# =============================================================== generic helpers
 def dig(data: Any, *keys: Any, default: Any = None) -> Any:
     """Safely walk nested dicts/lists: ``dig(d, 'a', 'b', 0)`` never raises."""
     current = data
@@ -53,7 +53,7 @@ def walk_dicts(payload: Any):
             stack.extend(item)
 
 
-# ========================= matches ======================================
+# =============================================================== matches
 @dataclass
 class LiveMatch:
     """Flat, UI-friendly view of one match."""
@@ -238,7 +238,7 @@ def parse_match_info(payload: Any) -> dict[str, Any]:
     }
 
 
-# =============================== scorecard ================================
+# =============================================================== scorecard
 @dataclass
 class InningsScorecard:
     """One innings with batting, bowling, fall of wickets and partnerships."""
@@ -344,7 +344,7 @@ def parse_scorecard(payload: Any) -> list[InningsScorecard]:
     return result
 
 
-# =============================== commentary ================================
+# =============================================================== commentary
 def parse_commentary(payload: Any, limit: int = 60) -> list[dict[str, Any]]:
     """Ball-by-ball commentary entries (newest first as delivered)."""
     entries: list[dict[str, Any]] = []
@@ -376,7 +376,7 @@ def parse_commentary(payload: Any, limit: int = 60) -> list[dict[str, Any]]:
     return entries
 
 
-# ================================ series / teams / venues ===============================
+# =============================================================== series / teams / venues
 def parse_series_list(payload: Any) -> pd.DataFrame:
     """``seriesMapProto -> series`` -> table (Month, Series, Start, End, Id)."""
     rows = []
@@ -455,7 +455,7 @@ def parse_venue(payload: Any) -> dict[str, Any]:
     }
 
 
-# ==============================stats / rankings / players =================================
+# =============================================================== stats / rankings / players
 def parse_rankings(payload: Any) -> pd.DataFrame:
     """``{'rank': [{...}]}`` -> DataFrame(Rank, Name, Country, Rating, Points, Trend)."""
     rows = []
@@ -474,19 +474,66 @@ def parse_rankings(payload: Any) -> pd.DataFrame:
 
 
 def parse_table_payload(payload: Any) -> pd.DataFrame:
-    """Generic ``{'headers': [...], 'values': [{'values': [...]}]}`` -> DataFrame (numbers converted)."""
-    headers = dig(payload, "headers", default=[]) or []
+    """Generic ``{'headers': [...], 'values': [{'values': [...]}]}`` -> DataFrame (numbers converted).
+
+    Handles rows that carry one extra leading id column and renames Cricbuzz's ``ROWHEADER`` column.
+    """
+    headers = list(dig(payload, "headers", default=[]) or [])
     rows = [
-        dig(item, "values", default=[])
+        list(dig(item, "values", default=[]) or [])
         for item in (dig(payload, "values", default=[]) or [])
+        if isinstance(item, dict)
     ]
+    rows = [r for r in rows if r]
     if not rows:
         return pd.DataFrame()
     width = max(len(r) for r in rows)
-    columns = list(headers) + [f"Column {i + 1}" for i in range(len(headers), width)]
+    if headers and width == len(headers) + 1 and all(str(r[0]).isdigit() for r in rows):
+        rows = [r[1:] for r in rows]  # drop the leading player / team id
+        width -= 1
+    columns = [
+        "Statistic" if str(h).upper() == "ROWHEADER" else str(h) for h in headers
+    ] + [f"Column {i + 1}" for i in range(len(headers), width)]
     frame = pd.DataFrame(
         [r + [None] * (width - len(r)) for r in rows], columns=columns[:width]
     )
+    for column in frame.columns:
+        converted = pd.to_numeric(frame[column], errors="coerce")
+        if converted.notna().all():
+            frame[column] = converted
+    return frame
+
+
+def _flatten(item: dict, prefix: str = "") -> dict[str, Any]:
+    """One level of nesting -> flat dictionary (``{'a': {'b': 1}}`` -> ``{'a b': 1}``)."""
+    flat: dict[str, Any] = {}
+    for key, value in item.items():
+        name = f"{prefix} {key}".strip()
+        if isinstance(value, dict):
+            flat.update(_flatten(value, name))
+        elif not isinstance(value, list):
+            flat[name] = value
+    return flat
+
+
+def parse_top_stats(payload: Any) -> pd.DataFrame:
+    """Leaderboard table. Tries the ``headers / values`` layout first, then the biggest list of objects found anywhere in the payload."""
+    frame = parse_table_payload(payload)
+    if not frame.empty:
+        return frame
+    best: list[dict] = []
+    for item in walk_dicts(payload):
+        for value in item.values():
+            if (
+                isinstance(value, list)
+                and len(value) > len(best)
+                and value
+                and all(isinstance(x, dict) for x in value)
+            ):
+                best = value
+    if not best:
+        return pd.DataFrame()
+    frame = pd.DataFrame([_flatten(x) for x in best])
     for column in frame.columns:
         converted = pd.to_numeric(frame[column], errors="coerce")
         if converted.notna().all():
@@ -536,7 +583,7 @@ def parse_player_info(payload: Any) -> dict[str, Any]:
     return info
 
 
-# ============================== news =================================
+# =============================================================== news
 def parse_news_list(payload: Any) -> list[dict[str, Any]]:
     """``storyList`` -> list of story dictionaries (ads are skipped)."""
     stories = []

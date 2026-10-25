@@ -1,6 +1,10 @@
 <div align="center">
 
-<p align="center"><b>RunIQ</b> - live scores, real match statistics and SQL analytics for international cricket</p>
+# RunIQ
+
+**Live Scores, Real Match Statistics and SQL Analytics for International Cricket**
+
+An end-to-end cricket analytics project that loads real ball-by-ball data for every international Test, ODI and T20I (men's and women's) into a SQL database, adds live scores, rankings, player profiles and news from the Cricbuzz API, and serves everything through a Cricbuzz-inspired Streamlit app with a dark / light theme toggle.
 
 **[Live App →](https://runiqlive.streamlit.app)**
 
@@ -8,179 +12,266 @@
 
 ---
 
-# RunIQ
+## Overview
 
-A multi-page **Streamlit** web app with a Cricbuzz-inspired look (dark by default, light on demand) that combines
+This project combines two data sources into one app:
 
-* **real historical data** - every international Test, ODI and T20I, men's **and** women's, ball by ball, from [Cricsheet](https://cricsheet.org) (free, Open Data Commons Attribution License), stored in a **SQL database**
-* **live data** - live / recent / upcoming matches, scorecards, commentary, ICC rankings, news and player profiles from the **Cricbuzz Cricket API** (RapidAPI, with your own key)
-* the **25 SQL analytics questions** and **CRUD** module required by the project brief
+1. **Real history** - every international Test, ODI and T20I, men's **and** women's, ball by ball, from [Cricsheet](https://cricsheet.org), stored in a relational SQL database (13 tables, indexes, views).
+2. **Live data** - live / recent / upcoming matches, scorecards, commentary, ICC rankings, career leaderboards, player profiles and news from the **Cricbuzz Cricket API** (RapidAPI, with your own key).
 
-> **Data honesty.** RunIQ does **not** scrape cricbuzz.com (its content and photos are copyrighted and its terms forbid scraping). Historical numbers come from Cricsheet, live numbers from the official Cricbuzz API. The screenshots in `documentation/screenshots/` were rendered from *simulated test data* (fictional players) because the build environment had no internet access; after you import the real data your screens will show real players.
-
-![Home - dark](documentation/screenshots/01_home_dark.png)
-![Home - light](documentation/screenshots/02_home_light.png)
-
-## What you get
-
-| Page | Source | Features |
-|---|---|---|
-| **Home** | API + DB | live strip, team success table, top run scorers, news, data status |
-| **Matches** | API + DB | Live / Recent / Upcoming (men, women, international, league, domestic), full archive of every real match, "save to database" |
-| **Match Centre** | API + DB | full scorecard (batting, bowling, extras, fall of wickets, did-not-bat), worm / Manhattan / run-rate charts, squads, live commentary |
-| **Series** | API + DB | every real series with top performers; current and upcoming series from the API |
-| **Teams** | DB + API | records by format, recent results, squads, head-to-head, Cricbuzz team lists / fixtures |
-| **Players** | DB + API | search all past and present players, career stats per format, form, dismissals, vs opposition, best bowling, live Cricbuzz profiles |
-| **Rankings** | API (+ saved snapshots) | ICC batting / bowling / all-rounder / team rankings for men and women; the *RunIQ Index* computed from real data |
-| **Stats** | DB + API | batting, bowling, fielding, team and venue records with filters (format, gender, year) |
-| **News** | API | headlines and stories |
-| **SQL Analytics** | DB | the 25 questions (+Q22B), SQL shown, CSV download, guarded custom-SQL box |
-| **Insights** | DB | bar, line, pie, scatter, heat-map and player-comparison charts |
-| **Manage Data** | DB | validated CRUD for players, matches, career stats and venues |
-| **Data & Settings** | - | one-click import of real data, API key check and endpoint test, API -> SQL sync, licences |
+On top of that it provides the **25 SQL analytics questions** from the project brief, a validated **CRUD** module, charts, and an API-to-SQL sync. Everything is served through a multi-page Streamlit app with the RunIQ logo embedded in code.
 
 ---
 
-## 1. Run it step by step
+## Pages & Features
 
-**Needs:** Python 3.10+ (3.12 tested), internet for the first import, Git (optional).
+| Page | Data source | What it does |
+|---|---|---|
+| **Home** | API + DB | live / recent match strip, data status cards, most successful teams, top run scorers, latest news |
+| **Matches** | API + DB | Live / Recent / Upcoming (men, women, international, league, domestic), a full archive of every stored match, *Save to database* |
+| **Match Centre** | API + DB | full scorecard (batting, bowling, extras, fall of wickets, did-not-bat), worm / Manhattan / run-rate charts, squads, live commentary |
+| **Series** | API + DB | every stored series with top run scorers and wicket takers; current and upcoming series from the API |
+| **Teams** | DB + API | record by format, recent results, active squad, head-to-head, Cricbuzz team lists and fixtures |
+| **Players** | API | search any current or past player; Cricbuzz profile, biography, career batting and bowling tables |
+| **Rankings** | API (+ saved copy) | official ICC batting / bowling / all-rounder / team rankings, men and women, all formats |
+| **Stats** | API | Cricbuzz career leaderboards (most runs, sixes, wickets, best figures ...) with a format filter |
+| **News** | API | headlines and full stories |
+| **SQL Analytics** | DB | the 25 questions (+ Q22B), SQL shown, CSV download, guarded custom-SQL box |
+| **Insights** | DB | bar, line, pie, scatter, heat-map and player-comparison charts |
+| **Manage Data** | DB | validated create / read / update / delete for players, matches, career stats and venues |
+| **Data & Settings** | - | one-click import of real data, API key check and endpoint test, API-to-SQL sync, licences |
 
-```bash
-# 1) open a terminal in the project folder (the one that contains main.py)
-cd RunIQ
+---
 
-# 2) create and activate a virtual environment
-python -m venv .venv
-.venv\Scripts\activate            # Windows (PowerShell: .venv\Scripts\Activate.ps1)
-source .venv/bin/activate         # macOS / Linux
+## Data Pipeline
 
-# 3) install the dependencies
-pip install -r requirements.txt
+Cricsheet publishes one JSON file per match. The importer (`services/cricsheet_importer.py`) turns those files into relational data:
 
-# (optional) open .env and paste your RAPIDAPI_KEY - see section 3
+| Step | Action |
+|---|---|
+| 1 | Downloaded `tests_json.zip`, `odis_json.zip` and `t20s_json.zip` from cricsheet.org (each contains men's and women's matches); cached in `data/cricsheet/` |
+| 2 | Kept only **international** matches in the official formats (Test, ODI, T20I); club, league and unofficial matches are ignored |
+| 3 | Skipped matches that are already stored, so re-importing is safe (idempotent) |
+| 4 | Parsed every delivery: batter, bowler, non-striker, runs, extras, wickets and fielders |
+| 5 | Aggregated deliveries into **innings** (total, wickets, legal balls, extras, runs per over, fall of wickets) |
+| 6 | Built per-match **batting** (runs, balls faced excluding wides, 4s, 6s, dismissal, batting order by arrival at the crease), **bowling** (legal balls, runs conceded, wickets credited to the bowler, maidens) and **fielding** (catches, stumpings, run-outs) |
+| 7 | Wrote matches in batches of 200 per transaction; if a batch fails it is retried match by match so one odd file cannot block the rest |
+| 8 | Derived each player's main team, playing role and active flag, each venue's country and approximate capacity, and series dates |
+| 9 | Rebuilt **career statistics** per player and format |
 
-# 4) download and import the REAL match history (first time: a few minutes, ~100 MB download)
-python -m scripts.import_cricsheet
+**Result:** Cricsheet's downloads page lists roughly 9,900 Test, ODI and T20I matches (men's and women's, as of October 2026, excluding the few hundred it withholds). Your database size depends on the day you import and the filters you choose (`--since-year`, `--formats`, `--gender`).
 
-# 5) start the app
-streamlit run main.py
-```
+---
 
-The browser opens at **http://localhost:8501**. Prefer clicking? Skip step 4, start the app, open **More -> Data & Settings** and press **Import real data from Cricsheet**.
+## Database Design
 
-Handy import options
+| Table | Purpose |
+|---|---|
+| `teams`, `venues`, `players`, `series` | reference data (men's and women's teams are separate rows) |
+| `matches` | one row per match: teams, venue, toss, winner, margin, result, player of the match |
+| `innings`, `match_players` | one row per innings / squad member |
+| `batting_performances`, `bowling_performances`, `fielding_performances` | per-match player figures |
+| `player_career_stats` | per player and format summary (rebuilt after every import) |
+| `ranking_snapshots`, `api_sync_log` | data saved from the Cricbuzz API |
 
-```bash
-python -m scripts.import_cricsheet --since-year 2015      # smaller and faster
-python -m scripts.import_cricsheet --recent 7             # later: only matches added in the last 7 days
-python -m scripts.import_cricsheet --zip tests_json.zip odis_json.zip t20s_json.zip   # files you downloaded yourself
-python -m scripts.import_cricsheet --reset                # wipe the database first
-```
+Views: `vw_match_results`, `vw_player_batting_summary`. See [`documentation/DATABASE_DESIGN.md`](documentation/DATABASE_DESIGN.md) for the ER diagram, constraints, indexes and normalisation notes. The code is database agnostic (SQLAlchemy); change `DATABASE_URL` for PostgreSQL or MySQL (only SQLite was tested).
 
-## 2. What the import does
+---
 
-Cricsheet publishes one JSON file per match. RunIQ reads each file and stores
+## Live Data (Cricbuzz API)
 
-* the match (teams, venue, toss, result, player of the match, series), both innings with per-over run data and fall of wickets
-* every batter's, bowler's and fielder's figures for the match
-* then derives players' main team, **playing role**, active / retired flag, venue country, stadium capacity, series dates and **career statistics** for each format
+The client (`api/cricbuzz_client.py`) is built to survive real-world API behaviour:
 
-Re-running is safe: matches already imported are skipped. Cricsheet withholds a few hundred matches (for example Afghanistan's) and publishes matches a few days after they are played.
+- **Timeouts and retries** with back-off for HTTP 429 and 5xx; every failure becomes a friendly message (`APIAuthError`, `APIRateLimitError`, `APIError`).
+- **Route fallback:** each logical endpoint has several candidate routes in `api/endpoints.py` (older `/matches/v1/...` style and newer `/matches/...` style); the first that works is remembered.
+- **Scorecards:** live route first, then the historical route, then - if Cricbuzz has nothing - the scorecard from the stored match history.
+- **Caching** with `st.cache_data` to protect your RapidAPI quota, plus **ranking snapshots** saved to the database so the last known rankings still show offline.
+- **API-to-SQL sync:** *Save to database* stores live / recent / upcoming national-team matches; a match that Cricsheet already has is linked, not duplicated.
+- **Self-test:** `python -m scripts.check_api` (or *Data & Settings -> Test all endpoints*) reports which endpoints work for your plan.
 
-## 3. Add your Cricbuzz API key (optional, for live data)
+---
 
-1. Sign up at <https://rapidapi.com>, open **Cricbuzz Cricket** (by *Cricket API*), choose a plan (a free plan exists if shown on the Pricing tab) and **Subscribe**.
-2. Choose API version **v1** in the version dropdown if you can (RunIQ's routes follow it; it also tries the newer `/matches/...` style routes automatically).
-3. Copy your key into `.env` as `RAPIDAPI_KEY=...` (same folder as `main.py`, no quotes) and restart the app.
-4. Check it works:
+## SQL Analytics
 
-```bash
-python -m scripts.check_api        # tests about 20 endpoints and prints OK / FAILED
-```
+The 25 questions from the project brief (plus a venue-level companion to Q22) run directly on the real match data:
 
-or press **Test all endpoints** on the *Data & Settings* page. A `404` means your plan/version uses different paths - edit `api/endpoints.py` (all routes live there) or send the output to whoever maintains the project.
-Without a key the whole app still works: live pages explain what is missing and the Archive, Teams, Players, Stats, SQL and CRUD pages use the imported history.
+| # | Level | Business question | SQL concepts practised |
+|---|---|---|---|
+| Q1 | Beginner | Indian players | SELECT, JOIN, WHERE, ORDER BY, COALESCE |
+| Q2 | Beginner | Matches in last 30 days | Multiple JOINs to the same table (aliases), date filter, ORDER BY DESC |
+| Q3 | Beginner | Top 10 ODI run scorers | JOIN, WHERE, ORDER BY, LIMIT |
+| Q4 | Beginner | Large venues (50,000+) | WHERE with comparison, ORDER BY |
+| Q5 | Beginner | Wins per team | GROUP BY, COUNT, JOIN |
+| Q6 | Beginner | Players per role | GROUP BY, COUNT |
+| Q7 | Beginner | Highest score per format | Correlated subquery, MAX |
+| Q8 | Beginner | Series starting in 2024 | Date range filter (sargable) |
+| Q9 | Intermediate | All-rounders 1000+ runs and 50+ wickets | Multiple conditions, JOIN |
+| Q10 | Intermediate | Last 20 completed matches | LEFT JOIN, COALESCE, LIMIT |
+| Q11 | Intermediate | Performance across formats | Conditional aggregation (CASE), HAVING, NULLIF |
+| Q12 | Intermediate | Home vs away wins | CTE, UNION ALL, conditional aggregation |
+| Q13 | Intermediate | 100+ partnerships (consecutive batsmen) | Self-join on position + 1 |
+| Q14 | Intermediate | Bowling at venues | CTE, HAVING, average of per-match ratios |
+| Q15 | Intermediate | Close-match performers | CTE, CASE in aggregates |
+| Q16 | Intermediate | Yearly batting trend (since 2020) | GROUP BY two columns, HAVING |
+| Q17 | Advanced | Toss advantage | Conditional aggregation, UNION ALL |
+| Q18 | Advanced | Most economical limited-overs bowlers | CTE, aggregation over balls, HAVING |
+| Q19 | Advanced | Most consistent batsmen | STDDEV aggregate, filtering before grouping |
+| Q20 | Advanced | Matches and batting average by format | Pivot with MAX(CASE ...), HAVING |
+| Q21 | Advanced | Weighted player ranking per format | Chained CTEs, RANK() window function |
+| Q22 | Advanced | Head-to-head (last 3 years) | CTE, normalising pairs with CASE, conditional AVG |
+| Q22B | Advanced | Head-to-head by venue (companion to Q22) | CTE reuse, join of aggregates |
+| Q23 | Advanced | Recent player form | ROW_NUMBER window, chained CTEs, CASE classification |
+| Q24 | Advanced | Best batting partnerships | Self-join, normalising pairs, aggregation |
+| Q25 | Advanced | Career trajectory (quarterly) | Multiple window functions (LAG, ROW_NUMBER, COUNT OVER), time-series logic |
 
-## 4. Tests
+---
+
+## CRUD & Validation
+
+*Manage Data* provides create, read, update and delete for **players, matches, career stats and venues**:
+
+- every column has a validator (type, range, allowed values, dates not in the future)
+- cross-field rules (a match needs two different teams of the same gender, a winner must be one of them, a victory margin needs a victory type ...)
+- unknown columns are rejected; duplicates and foreign-key problems become friendly messages
+- every write is a database transaction (commit or roll back); `match_year` and `match_quarter` stay in sync automatically
+- the custom-SQL box accepts a single read-only `SELECT` / `WITH` statement only
+
+---
+
+## Derived Fields (Estimates)
+
+Cricsheet does not provide everything an analytics app needs, so these fields are derived and labelled as estimates:
+
+| Field | How it is derived |
+|---|---|
+| Player **main team** | the team the player appeared for most often |
+| **Playing role** | Wicket-keeper: at least 3 stumpings (and 4 per 100 matches); Bowler: bowled in 55 %+ of matches; All-rounder: bowled in 30 %+ and bats at about position 8 or higher; otherwise Batsman |
+| **Active** | played in the last two years |
+| **Venue country** | city / venue lookup, else the team that appears in 70 %+ of the matches there |
+| **Stadium capacity** | static, approximate list in `models/venue_reference.py` |
+| **Batting position** | order of first appearance at the crease |
+
+Cricsheet names players as "V Kohli" (initials + surname) and has no photos, birth dates or batting / bowling styles. See [`documentation/DATA_SOURCES.md`](documentation/DATA_SOURCES.md).
+
+---
+
+## Testing
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest -q          # 117 tests: parsers, importer, 26 SQL queries, CRUD, sync, API client, every page (dark and light, with and without a fake API)
+python -m pytest -q          # 128 tests
 ```
 
-The importer and queries are tested on *simulated* Cricsheet-format files (`tests/cricsheet_fixture.py`); the simulator is test-only and never used by the app.
+| Area | What is covered |
+|---|---|
+| Importer | ball-by-ball parsing rules (wides, no-balls, maidens, retired hurt, caught-and-bowled), outcomes, filters, idempotent re-import, download errors, data integrity |
+| SQL | all 26 queries return rows; business rules in the results |
+| Catalog and CRUD | scorecards add up, records, head-to-head, validation and cross-field rules |
+| API | client errors and retries, route fallback, scorecard resolution, parsers, sync, rankings snapshots, endpoint probe |
+| UI | every page renders in dark and light themes, with and without an API key, with a fake API, and with an empty database |
 
-## 5. Git
+The importer and queries are tested on **simulated** Cricsheet-format files (`tests/cricsheet_fixture.py`); the simulator is test-only and never used by the app.
 
-```bash
-git init
-git add .
-git commit -m "RunIQ: initial commit"
-git branch -M main
-git remote add origin https://github.com/13msrajput/RunIQ
-git push -u origin main
-```
-`.gitignore` already excludes `.env`, the virtual environment, the local database, downloaded zip files and logs.
+---
 
-## 6. Project structure
+## Repository Structure
 
 ```
 RunIQ/
-├── main.py                    Home page (entry point: streamlit run main.py)
-├── config.py                  settings from environment variables / .env
-├── requirements.txt · requirements-dev.txt · .env.example · .gitignore · pytest.ini
-├── .streamlit/config.toml     dark base theme
-├── pages/                     1_Matches · 2_Match_Centre · 3_Series · 4_Teams · 5_Players · 6_Rankings
-│                              7_Stats_and_Records · 8_News · 9_SQL_Analytics · 10_Insights · 11_Manage_Data · 12_Data_and_Settings
-├── api/                       cricbuzz_client.py (retries, route fallback, error mapping) · endpoints.py (all routes)
-├── services/                  cricsheet_importer · catalog_service (all read queries) · api_parsers · api_probe
-│                              base_crud_service + player / match / career_stats / venue services
-│                              sync_service (API -> SQL) · ranking_service · analytics_service · card_builders
-├── models/                    schema.py (13 tables, constraints, indexes) · views.py · constants.py · venue_reference.py
-├── sql/                       queries.py (the 25 questions + Q22B) · schema.sql
-├── utils/                     db_connection · theme · icons · branding (embedded logo) · ui_helpers · api_cache
-│                              validators · sql_guard · logger · exceptions
-├── scripts/                   import_cricsheet · check_api · export_sql
-├── tests/                     pytest suite (+ simulated Cricsheet-format fixtures)
-├── documentation/             ARCHITECTURE · DATABASE_DESIGN · DATA_SOURCES · API_MAPPING · REQUIREMENTS_CHECKLIST · DEMO_VIDEO_SCRIPT · screenshots/
-├── data/                      runiq.db and downloaded zips (git-ignored)
-└── logs/                      app.log (git-ignored)
+├── main.py                    # Home page (entry point)
+├── config.py                  # settings from environment variables / .env
+├── requirements.txt           # runtime dependencies
+├── requirements-dev.txt       # + pytest
+├── .env.example               # template for secrets (copy to .env)
+├── .gitignore
+├── .streamlit/config.toml     # dark base theme
+├── pages/                     # Matches, Match Centre, Series, Teams, Players, Rankings,
+│                              # Stats, News, SQL Analytics, Insights, Manage Data, Data & Settings
+├── api/                       # cricbuzz_client.py, endpoints.py
+├── services/                  # cricsheet_importer, catalog_service, api_parsers, sync_service,
+│                              # ranking_service, analytics_service, CRUD services, api_probe
+├── models/                    # schema.py, views.py, constants.py, venue_reference.py
+├── sql/                       # queries.py (25 questions), schema.sql
+├── utils/                     # db_connection, theme, icons, branding (embedded logo), validators,
+│                              # sql_guard, ui_helpers, api_cache, logger, exceptions
+├── scripts/                   # import_cricsheet.py, check_api.py, export_sql.py
+├── tests/                     # pytest suite and simulated fixtures
+├── documentation/             # architecture, database design, data sources, API mapping,
+│   └── screenshots/           # checklist, demo script, README images
+├── data/                      # runiq.db and downloaded zips (git-ignored)
+└── logs/                      # app.log (git-ignored)
 ```
 
-## 7. Design highlights
+---
 
-* **Clean layers:** pages -> services -> `utils/db_connection.py` -> database; the Cricbuzz client is isolated in `api/`.
-* **Database agnostic:** SQLAlchemy Core tables; change `DATABASE_URL` for PostgreSQL / MySQL (only SQLite was tested).
-* **Error handling everywhere:** custom exceptions (`APIAuthError`, `APIRateLimitError`, `APIError`, `DatabaseError`, `ValidationError`, `DataImportError`...) are turned into friendly messages by `utils/ui_helpers.show_error`; no raw tracebacks reach users.
-* **API resilience:** timeouts, retries with back-off for 429 / 5xx, JSON validation, automatic fallback between `/matches/v1/..` and `/matches/..` style routes, Streamlit caching to save quota.
-* **Security:** secrets only in `.env`; parameterised SQL; the custom-SQL box accepts one read-only SELECT; CRUD only edits whitelisted columns.
-* **Transactions:** every write runs in `engine.begin()` (commit or roll back); imports commit in batches and fall back to match-by-match when a batch fails.
-* **Branding:** the RunIQ logo is embedded as Base64 in `utils/branding.py` - no image file to manage.
+## Running Locally
 
-## 8. Known limitations (please read)
+```bash
+git clone https://github.com/13msrajput/RunIQ.git
+cd RunIQ
+python -m venv .venv
+.venv\Scripts\activate            # Windows   (macOS / Linux: source .venv/bin/activate)
+pip install -r requirements.txt
+copy .env.example .env             # Windows   (macOS / Linux: cp .env.example .env)
+python -m scripts.import_cricsheet # downloads and imports the real match history (first run: a few minutes)
+streamlit run main.py
+```
 
-* **First run needs internet** to download the Cricsheet files, and I could not download them while building. The importer follows Cricsheet's published JSON format and is tested on files in that format; if a real file surprises it, the import continues and lists the problem files.
-* **Cricbuzz API routes** come from RapidAPI's documentation as I know it plus automatic fallbacks; they were tested with a fake client, not against your live plan. Run `python -m scripts.check_api` and adjust `api/endpoints.py` if something returns 404.
-* Cricsheet names players as **"V Kohli"** (initials + surname) and has no photos, birth dates, batting or bowling styles. Roles are **derived** (keepers from stumpings, bowlers / all-rounders from bowling share and batting position). Venue countries come from a city list and stadium capacities from a static, approximate list (`models/venue_reference.py`); correct them on *Manage Data*.
-* League cricket (IPL, BBL ...) and domestic matches appear live through the API but are not stored in the database.
-* The theme is an independent, Cricbuzz-*inspired* design with RunIQ's own logo; it is not a copy of cricbuzz.com.
+The app opens at **http://localhost:8501**. You can also skip the import command and press **Import real data from Cricsheet** on the *Data & Settings* page.
 
-## 9. Troubleshooting
+**Live data (optional):** subscribe to *Cricbuzz Cricket* on [rapidapi.com](https://rapidapi.com), put the key in `.env` as `RAPIDAPI_KEY=...` (same folder as `main.py`, no quotes), restart the app and run `python -m scripts.check_api`. Without a key the Archive, Teams, SQL, Insights and CRUD pages still work; the live pages explain what is missing.
 
-| Problem | Fix |
-|---|---|
-| "No match data yet" | run `python -m scripts.import_cricsheet` or use *Data & Settings* |
-| Import: "Could not download" | check your internet / firewall, or download `tests_json.zip`, `odis_json.zip`, `t20s_json.zip` from cricsheet.org/downloads and pass them with `--zip` |
-| "API KEY MISSING" | put `RAPIDAPI_KEY=...` in `.env` (not `.env.txt`) and restart Streamlit |
-| API 403 | you have not subscribed to the API on RapidAPI |
-| API 404 | route differs on your plan - run `python -m scripts.check_api` |
-| API 429 | monthly quota used up |
-| `ModuleNotFoundError` | activate the virtual environment and `pip install -r requirements.txt` |
-| Page looks unstyled | use Streamlit 1.40+ (`pip install -U streamlit`) |
+Useful options:
 
-## 10. Credits and licences
+```bash
+python -m scripts.import_cricsheet --since-year 2015    # smaller and faster
+python -m scripts.import_cricsheet --recent 7           # later: only matches added in the last 7 days
+python -m scripts.import_cricsheet --zip tests_json.zip odis_json.zip t20s_json.zip   # files you downloaded yourself
+```
 
-* Match data: **Cricsheet** (cricsheet.org), Open Data Commons Attribution License v1.0.
-* Live data: **Cricbuzz Cricket API** by *Cricket API* via RapidAPI, used under RapidAPI's terms with your own key.
-* Icons: Material Symbols (Apache 2.0, bundled with Streamlit) and a Feather / Lucide-style inline SVG set (MIT / ISC).
-* RunIQ is not affiliated with Cricbuzz, the ICC or any cricket board.
+---
+
+## Tech Stack
+
+- **Data / SQL:** pandas, SQLAlchemy (SQLite by default; PostgreSQL / MySQL ready), SQL window functions and CTEs
+- **Live data:** requests (retries, route fallback), RapidAPI Cricbuzz Cricket API
+- **Visualization:** plotly, custom HTML / CSS components, inline SVG icons and Material icons
+- **App:** Streamlit multi-page app with dark / light themes
+- **Quality:** pytest (128 tests), custom exception hierarchy, parameterised SQL, secrets via `.env`
+
+---
+
+## Known Limitations
+
+- The first run needs internet access to download the Cricsheet files; Cricsheet may withhold some matches (for example Afghanistan's) and publishes new matches a few days after they are played.
+- Cricbuzz API routes follow RapidAPI's documentation as known when this was written; if an endpoint returns HTTP 404 for your plan, run `python -m scripts.check_api` and adjust `api/endpoints.py`.
+- League and domestic matches (IPL, BBL ...) appear live through the API but are not stored in the database.
+- RunIQ is an independent project: it does not scrape cricbuzz.com and is not affiliated with Cricbuzz, the ICC or any cricket board.
+
+---
+
+## Data Sources & Licences
+
+- **Match history:** [Cricsheet](https://cricsheet.org) - Open Data Commons Attribution License (ODC-By).
+- **Live data:** Cricbuzz Cricket API by *Cricket API* via RapidAPI, used under RapidAPI's terms with your own key.
+- **Icons:** Material Symbols (Apache 2.0, bundled with Streamlit) and a Feather / Lucide-style inline SVG set (MIT / ISC).
+
+---
+
+# Author
+
+**MOHIT SINGH RAJPUT — AI/ML Engineer**
+
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-0077B5?style=flat-square&logo=linkedin&logoColor=white)](https://linkedin.com/in/13msrajput)
+[![GitHub](https://img.shields.io/badge/GitHub-121011?style=flat-square&logo=github&logoColor=white)](https://github.com/13msrajput)
+[![Kaggle](https://img.shields.io/badge/Kaggle-20BEFF?style=flat-square&logo=kaggle&logoColor=white)](https://www.kaggle.com/13msrajput)
+[![LeetCode](https://img.shields.io/badge/LeetCode-181717?style=flat-square&logo=leetcode&logoColor=FFA116)](https://leetcode.com/u/13msrajput)
+[![Email](https://img.shields.io/badge/Email-D14836?style=flat-square&logo=gmail&logoColor=white)](mailto:mohitsinghrajput1307@gmail.com)
+
+---
+
+<div align="center">
+
+*If this project was useful, a ⭐ on the repository is appreciated.*
+
+</div>

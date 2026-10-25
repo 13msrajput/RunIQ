@@ -49,6 +49,11 @@ def api_match_to_card(match: LiveMatch, force_live: bool = False) -> dict:
                 "src": "api",
                 "id": match.match_id,
                 "title": f"{match.team1} vs {match.team2}",
+                "team1": match.team1,
+                "team2": match.team2,
+                "date": match.start.date().isoformat() if match.start else None,
+                "state": match.state,
+                "status": match.status,
             }
             if match.match_id
             else None

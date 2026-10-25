@@ -1,6 +1,6 @@
 """Read-only data services for the RunIQ pages (teams, players, matches, series, venues, records).
 
-Every function runs a parameterized SQL query against the real-data tables and returns a
+Every function runs a parameterised SQL query against the real-data tables and returns a
 DataFrame / dict that the pages can render directly. Nothing here writes to the database.
 """
 
@@ -181,6 +181,31 @@ def list_matches(
         params,
     )
     return attach_scores(df)
+
+
+def find_db_match(team1: str, team2: str, day: str | None) -> int | None:
+    """Stored match (Cricsheet / synced) between the two named teams within a day of ``day`` (ISO text) - used when the API has no scorecard."""
+    if not (team1 and team2 and day):
+        return None
+    from datetime import date, timedelta
+
+    try:
+        center = date.fromisoformat(str(day)[:10])
+    except ValueError:
+        return None
+    df = run_query(
+        """SELECT m.match_id FROM matches m JOIN teams t1 ON t1.team_id = m.team1_id JOIN teams t2 ON t2.team_id = m.team2_id
+                      WHERE m.status = 'Completed' AND m.match_date BETWEEN :d0 AND :d1
+                        AND ((t1.display_name = :a AND t2.display_name = :b) OR (t1.display_name = :b AND t2.display_name = :a))
+                      ORDER BY m.match_date DESC LIMIT 1""",
+        {
+            "d0": (center - timedelta(days=1)).isoformat(),
+            "d1": (center + timedelta(days=1)).isoformat(),
+            "a": team1,
+            "b": team2,
+        },
+    )
+    return None if df.empty else int(df.iloc[0, 0])
 
 
 def available_years() -> list[int]:

@@ -8,7 +8,7 @@
 - [x] Top Player Stats: ICC rankings and career leaders (API) with charts, plus database leaders - **Rankings**, **Stats**, **Players**
 - [x] SQL Queries & Analytics: the 25 questions with tabular output and the SQL shown - **SQL Analytics**
 - [x] CRUD: create, read, update, delete players (plus matches, career stats, venues) with validation - **Manage Data**
-- [x] Database-agnostic design with a centralised `utils/db_connection.py`
+- [x] Database-agnostic design with a centralized `utils/db_connection.py`
 - [x] Indexes on frequently queried columns; NULL handling (COALESCE / NULLIF)
 - [x] Beginner, intermediate and advanced SQL (JOINs, subqueries, CTEs, window functions)
 - [x] Error handling for API, database, validation and imports

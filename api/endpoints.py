@@ -3,8 +3,9 @@
 Each logical endpoint has a list of CANDIDATE paths. The client tries them in
 order and remembers the first one that works, so the app copes with both the
 older ``/matches/v1/...`` style routes and the newer ``/matches/...`` style.
-Placeholders in braces are filled in by the client; ``Q:`` entries are query
-parameters (name -> placeholder).
+Placeholders in braces are filled in by the client. Query parameters are given as
+``name -> template``; a template that starts with ``?`` is OPTIONAL and is left out
+when its value is ``None`` (for example the format or year filter of the leaderboards).
 
 If RapidAPI changes a route, this is the ONLY file you need to edit. Run
 ``python -m scripts.check_api`` to see which candidate works for your plan.
@@ -23,11 +24,14 @@ CANDIDATES: dict[str, list[tuple[str, dict[str, str]]]] = {
         ("/mcenter/v1/{match_id}", {}),
         ("/match-details/get-info", {"matchId": "{match_id}"}),
     ],
-    "scorecard": [
-        ("/mcenter/v1/{match_id}/hscard", {}),
+    "scorecard_live": [
         ("/mcenter/v1/{match_id}/scard", {}),
         ("/match-details/get-scorecard", {"matchId": "{match_id}"}),
-    ],
+    ],  # live and recent matches
+    "scorecard_hist": [
+        ("/mcenter/v1/{match_id}/hscard", {}),
+        ("/match-details/get-scorecard", {"matchId": "{match_id}"}),
+    ],  # completed / older matches
     "commentary": [
         ("/mcenter/v1/{match_id}/comm", {}),
         ("/match-details/get-commentary", {"matchId": "{match_id}"}),
@@ -76,7 +80,16 @@ CANDIDATES: dict[str, list[tuple[str, dict[str, str]]]] = {
             {"formatType": "{format_type}", "isWomen": "{is_women}"},
         )
     ],
-    "top_stats": [("/stats/v1/topstats/{stats_id}", {"statsType": "{stats_type}"})],
+    "top_stats": [
+        (
+            "/stats/v1/topstats/{stats_id}",
+            {
+                "statsType": "{stats_type}",
+                "matchType": "?{match_type}",
+                "year": "?{year}",
+            },
+        )
+    ],
     "player_search": [("/stats/v1/player/search", {"plrN": "{name}"})],
     "player_info": [("/stats/v1/player/{player_id}", {})],
     "player_batting": [("/stats/v1/player/{player_id}/batting", {})],

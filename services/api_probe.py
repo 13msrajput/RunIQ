@@ -60,7 +60,8 @@ def probe(
         "live",
         "upcoming",
         "match_info",
-        "scorecard",
+        "scorecard_live",
+        "scorecard_hist",
         "commentary",
         "series_list",
         "series_matches",
@@ -98,7 +99,8 @@ def probe(
         record(_attempt(client, name, label)[0])
     for name, label in (
         ("match_info", "Match info"),
-        ("scorecard", "Scorecard"),
+        ("scorecard_live", "Scorecard (live route)"),
+        ("scorecard_hist", "Scorecard (historical route)"),
         ("commentary", "Commentary"),
     ):
         record(
